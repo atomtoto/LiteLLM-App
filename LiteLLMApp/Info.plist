@@ -26,6 +26,11 @@
 	     new build. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- App category, required by App Store validation ("The Info.plist must contain a
+	     LSApplicationCategoryType key"). Developer Tools: the app wires LLM providers into
+	     developer tooling (Codex, Claude Code, any OpenAI-compatible client). -->
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSAppTransportSecurity</key>
