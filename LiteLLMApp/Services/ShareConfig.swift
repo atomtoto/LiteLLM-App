@@ -6,15 +6,23 @@ import AppKit
 /// Génère et copie dans le presse-papiers la configuration de connexion au proxy,
 /// prête à coller dans n'importe quel outil compatible OpenAI.
 public enum ShareConfig {
-    /// Texte copiable : base URL + clé + modèle + exemple curl.
-    public static func snippet(baseURL: String, apiKey: String, model: String, l10n: L10n = .shared) -> String {
+    /// Texte copiable : base URL + clé + modèle(s) + exemple curl.
+    public static func snippet(baseURL: String, apiKey: String, model: String, models: [String] = [],
+                               l10n: L10n = .shared) -> String {
         var base = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         while base.hasSuffix("/") { base.removeLast() }
         let v1 = base + "/v1"
+        var allModels = [model]
+        for name in models where !name.isEmpty && !allModels.contains(name) {
+            allModels.append(name)
+        }
+        let modelsLine = allModels.count > 1
+            ? "\n" + l10n.t("Modèles disponibles : %@", allModels.joined(separator: ", "))
+            : ""
         return """
         \(l10n.t("Base URL :")) \(v1)
         \(l10n.t("Clé API  :")) \(apiKey)
-        \(l10n.t("Modèle   :")) \(model)
+        \(l10n.t("Modèle   :")) \(model)\(modelsLine)
 
         \(l10n.t("# Exemple de requête (compatible OpenAI) :"))
         curl \(v1)/chat/completions \\
@@ -26,9 +34,9 @@ public enum ShareConfig {
 
     /// Copie le snippet dans le presse-papiers. Renvoie le texte copié.
     @discardableResult
-    public static func copyToPasteboard(baseURL: String, apiKey: String, model: String,
+    public static func copyToPasteboard(baseURL: String, apiKey: String, model: String, models: [String] = [],
                                         l10n: L10n = .shared) -> String {
-        let text = snippet(baseURL: baseURL, apiKey: apiKey, model: model, l10n: l10n)
+        let text = snippet(baseURL: baseURL, apiKey: apiKey, model: model, models: models, l10n: l10n)
         #if canImport(AppKit)
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
@@ -95,7 +103,10 @@ extension ShareConfig {
     }
 
     /// Commande prête à coller dans le Terminal pour utiliser `tool` via le proxy avec `model`.
-    public static func command(for tool: ExternalTool, baseURL: String, apiKey: String, model: String) -> String {
+    /// `availableModels` liste tous les modèles exposés par le proxy : Claude Code les propose
+    /// dans son sélecteur `/model`, les autres outils les reçoivent en commentaire.
+    public static func command(for tool: ExternalTool, baseURL: String, apiKey: String, model: String,
+                               availableModels: [String] = [], l10n: L10n = .shared) -> String {
         let base = normalizedBase(baseURL)
         let key = shellQuote(apiKey)
         let quotedModel = shellQuote(model)
@@ -114,32 +125,85 @@ extension ShareConfig {
         case .codexApp:
             return CodexAppConfig.providerBlock(baseURL: base, apiKey: apiKey, model: model)
         case .claudeCode:
-            return """
-            ANTHROPIC_BASE_URL=\(shellQuote(base)) \\
-            ANTHROPIC_AUTH_TOKEN=\(key) \\
-            ANTHROPIC_MODEL=\(quotedModel) \\
-            ANTHROPIC_DEFAULT_HAIKU_MODEL=\(quotedModel) \\
-            claude
-            """
+            return claudeCodeCommand(base: base, apiKey: apiKey, model: model,
+                                     availableModels: availableModels, l10n: l10n)
         case .openAICompatible:
             return """
             export OPENAI_BASE_URL=\(shellQuote(base + "/v1"))
             export OPENAI_API_KEY=\(key)
-            # model: \(model)
+            # \(availableModelsText(availableModels, selected: model, l10n: l10n))
             """
         case .anthropicCompatible:
             return """
             export ANTHROPIC_BASE_URL=\(shellQuote(base))
             export ANTHROPIC_API_KEY=\(key)
-            # model: \(model)
+            # \(availableModelsText(availableModels, selected: model, l10n: l10n))
             """
         }
     }
 
+    /// Liste « modèles disponibles » affichée en commentaire (au moins le modèle choisi).
+    static func availableModelsText(_ availableModels: [String], selected: String, l10n: L10n) -> String {
+        var models = [selected]
+        for name in availableModels where !name.isEmpty && !models.contains(name) {
+            models.append(name)
+        }
+        return l10n.t("Modèles disponibles : %@", models.joined(separator: ", "))
+    }
+
+    /// Claude Code : le proxy expose plusieurs modèles derrière une seule URL et une seule clé.
+    /// Les entrées natives du sélecteur `/model` (Opus, Sonnet, Fable, Haiku) sont associées aux
+    /// modèles du proxy et portent leur nom, ce qui permet de changer de modèle sans relancer.
+    static func claudeCodeCommand(base: String, apiKey: String, model: String,
+                                  availableModels: [String], l10n: L10n) -> String {
+        var models = [model]
+        for name in availableModels where !name.isEmpty && !models.contains(name) {
+            models.append(name)
+        }
+        let fallback = models[0]
+        var lines = [
+            "# " + l10n.t("Claude Code : le sélecteur /model propose les modèles du service ci-dessous."),
+            "export ANTHROPIC_BASE_URL=\(shellQuote(base))",
+            "export ANTHROPIC_AUTH_TOKEN=\(shellQuote(apiKey))",
+            "export ANTHROPIC_MODEL=\(shellQuote(model))",
+        ]
+        guard models.count > 1 else {
+            lines.append("export ANTHROPIC_DEFAULT_HAIKU_MODEL=\(shellQuote(model))")
+            lines.append("claude")
+            return lines.joined(separator: "\n")
+        }
+
+        // Chaque entrée du sélecteur porte le nom du modèle plutôt que « Opus » ou « Sonnet ».
+        let slots: [(key: String, model: String)] = [
+            ("OPUS", model),
+            ("SONNET", models.count > 1 ? models[1] : fallback),
+            ("FABLE", models.count > 2 ? models[2] : fallback),
+            ("HAIKU", model),
+        ]
+        for slot in slots where !slot.model.isEmpty {
+            lines.append("export ANTHROPIC_DEFAULT_\(slot.key)_MODEL=\(shellQuote(slot.model))")
+            let label = slot.key == "HAIKU" ? l10n.t("%@ (arrière-plan)", slot.model) : slot.model
+            lines.append("export ANTHROPIC_DEFAULT_\(slot.key)_MODEL_NAME=\(shellQuote(label))")
+        }
+        if models.count > 3 {
+            lines.append("export ANTHROPIC_CUSTOM_MODEL_OPTION=\(shellQuote(models[3]))")
+            lines.append("export ANTHROPIC_CUSTOM_MODEL_OPTION_NAME=\(shellQuote(models[3]))")
+        }
+        if models.count > 4 {
+            lines.append("# " + l10n.t("Autres modèles du service : relancez avec « claude --model <nom> »."))
+            for name in models[4...] {
+                lines.append("#   claude --model \(shellQuote(name))")
+            }
+        }
+        lines.append("claude")
+        return lines.joined(separator: "\n")
+    }
+
     /// Script `.command` qui vérifie la présence de l'outil puis le lance avec la bonne configuration.
     public static func launchScript(for tool: ExternalTool, baseURL: String, apiKey: String, model: String,
-                                    l10n: L10n = .shared) -> String {
-        let command = command(for: tool, baseURL: baseURL, apiKey: apiKey, model: model)
+                                    availableModels: [String] = [], l10n: L10n = .shared) -> String {
+        let command = command(for: tool, baseURL: baseURL, apiKey: apiKey, model: model,
+                              availableModels: availableModels, l10n: l10n)
         guard let executable = tool.executable else { return "#!/bin/zsh\n" + command + "\n" }
         let install = tool.installCommand ?? ""
         // Repli sur une copie embarquée (fonction zsh : les affectations en préfixe restent exportées).
@@ -163,9 +227,11 @@ extension ShareConfig {
 
     #if canImport(AppKit)
     /// Ouvre un Terminal qui lance `tool` branché sur le proxy (script 0700 dans Application Support).
-    public static func launchInTerminal(_ tool: ExternalTool, baseURL: String, apiKey: String, model: String) throws {
+    public static func launchInTerminal(_ tool: ExternalTool, baseURL: String, apiKey: String, model: String,
+                                        availableModels: [String] = []) throws {
         let url = ProxyPaths.appSupport().appendingPathComponent("launch-\(tool.rawValue).command")
-        let script = launchScript(for: tool, baseURL: baseURL, apiKey: apiKey, model: model)
+        let script = launchScript(for: tool, baseURL: baseURL, apiKey: apiKey, model: model,
+                                  availableModels: availableModels)
         try script.write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
         NSWorkspace.shared.open(url)

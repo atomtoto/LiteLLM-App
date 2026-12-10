@@ -24,6 +24,17 @@ final class ShareConfigTests: XCTestCase {
         XCTAssertTrue(text.contains("Sample request"))
     }
 
+    func testSnippetListsEveryModelOfTheService() {
+        let l10n = L10n()
+        l10n.lang = .fr
+        let text = ShareConfig.snippet(baseURL: "http://localhost:4000", apiKey: "sk-x",
+                                       model: "mistral-large-4",
+                                       models: ["mistral-large-4", "deepseek-v4-1-flash-1017"],
+                                       l10n: l10n)
+        XCTAssertTrue(text.contains("Modèles disponibles : mistral-large-4, deepseek-v4-1-flash-1017"))
+        XCTAssertTrue(text.contains("\"model\": \"mistral-large-4\""))
+    }
+
     func testCodexCommandDeclaresLiteLLMProvider() {
         let cmd = ShareConfig.command(for: .codex, baseURL: "http://127.0.0.1:4000/", apiKey: "sk-master", model: "claude")
         XCTAssertTrue(cmd.contains("LITELLM_API_KEY='sk-master' codex"))
@@ -39,6 +50,38 @@ final class ShareConfigTests: XCTestCase {
         XCTAssertTrue(cmd.contains("ANTHROPIC_AUTH_TOKEN='sk-master'"))
         XCTAssertTrue(cmd.contains("ANTHROPIC_MODEL='mistral-large'"))
         XCTAssertTrue(cmd.hasSuffix("claude"))
+    }
+
+    func testClaudeCodeOffersEveryModelInTheModelPicker() {
+        let l10n = L10n()
+        l10n.lang = .fr
+        let cmd = ShareConfig.command(
+            for: .claudeCode, baseURL: "http://127.0.0.1:4000", apiKey: "sk-master",
+            model: "mistral-large-4",
+            availableModels: ["mistral-large-4", "deepseek-v4-1-flash-1017"],
+            l10n: l10n)
+
+        // Le modèle choisi est le défaut (entrée « Default » du sélecteur).
+        XCTAssertTrue(cmd.contains("export ANTHROPIC_MODEL='mistral-large-4'"))
+        XCTAssertTrue(cmd.contains("export ANTHROPIC_DEFAULT_OPUS_MODEL='mistral-large-4'"))
+        XCTAssertTrue(cmd.contains("export ANTHROPIC_DEFAULT_OPUS_MODEL_NAME='mistral-large-4'"))
+        // Le second modèle apparaît sous son propre nom dans /model.
+        XCTAssertTrue(cmd.contains("export ANTHROPIC_DEFAULT_SONNET_MODEL='deepseek-v4-1-flash-1017'"))
+        XCTAssertTrue(cmd.contains("export ANTHROPIC_DEFAULT_SONNET_MODEL_NAME='deepseek-v4-1-flash-1017'"))
+        // Tâches d'arrière-plan de Claude Code : elles restent sur le proxy.
+        XCTAssertTrue(cmd.contains("export ANTHROPIC_DEFAULT_HAIKU_MODEL='mistral-large-4'"))
+        XCTAssertTrue(cmd.contains("ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME='mistral-large-4 (arrière-plan)'"))
+        XCTAssertTrue(cmd.hasSuffix("claude"))
+    }
+
+    func testClaudeCodeAddsAFourthModelAsCustomOption() {
+        let cmd = ShareConfig.command(
+            for: .claudeCode, baseURL: "http://127.0.0.1:4000", apiKey: "k", model: "a",
+            availableModels: ["a", "b", "c", "d", "e"])
+        XCTAssertTrue(cmd.contains("ANTHROPIC_CUSTOM_MODEL_OPTION='d'"))
+        XCTAssertTrue(cmd.contains("ANTHROPIC_CUSTOM_MODEL_OPTION_NAME='d'"))
+        // Au-delà de quatre modèles, la ligne de commande prend le relais.
+        XCTAssertTrue(cmd.contains("claude --model 'e'"))
     }
 
     func testShellQuoteEscapesSingleQuotes() {

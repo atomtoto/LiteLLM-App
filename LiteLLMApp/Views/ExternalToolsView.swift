@@ -21,11 +21,12 @@ struct ExternalToolsView: View {
     private var baseURL: String { proxy.baseURL?.absoluteString ?? "" }
 
     private var validModels: [ProxyModel] {
-        proxy.settings.models.filter { !$0.name.isEmpty && !$0.providerModel.isEmpty }
+        proxy.settings.validModels
     }
 
     private var command: String {
-        ShareConfig.command(for: tool, baseURL: baseURL, apiKey: proxy.masterKey(), model: model)
+        ShareConfig.command(for: tool, baseURL: baseURL, apiKey: proxy.masterKey(), model: model,
+                            availableModels: validModels.map(\.name))
     }
 
     var body: some View {
@@ -62,7 +63,7 @@ struct ExternalToolsView: View {
             ensureValidModel()
             codexToml = CodexAppConfig.read()
         }
-        .onChange(of: proxy.settings.models.count) { _, _ in ensureValidModel() }
+        .onChange(of: validModels.map(\.name)) { _, _ in ensureValidModel() }
         .onChange(of: tool) { _, _ in copied = false; codexToml = CodexAppConfig.read() }
         .onChange(of: model) { _, _ in copied = false }
         .alert(t("Une erreur est survenue"), isPresented: Binding(
@@ -212,7 +213,7 @@ struct ExternalToolsView: View {
         case .codexApp:
             return t("L'app Codex pour Mac utilisera le modèle choisi (Claude, Mistral, Gemini…) au lieu des modèles OpenAI, jusqu'à ce que vous désactiviez l'option.")
         case .claudeCode:
-            return t("Claude Code utilisera le modèle choisi (GPT, Mistral, Gemini…) à la place de Claude. Votre compte Claude n'est pas modifié.")
+            return t("Claude Code utilisera le modèle choisi (GPT, Mistral, Gemini…) à la place de Claude ; son sélecteur /model propose tous les modèles du service (Claude Code 2.1 ou plus récent). Votre compte Claude n'est pas modifié.")
         case .openAICompatible:
             return t("Pour les outils et SDK compatibles OpenAI (Aider, LangChain, SDK Python…) : définissez ces variables, puis indiquez le nom du modèle.")
         case .anthropicCompatible:
@@ -254,7 +255,8 @@ struct ExternalToolsView: View {
 
     private func launch() {
         do {
-            try ShareConfig.launchInTerminal(tool, baseURL: baseURL, apiKey: proxy.masterKey(), model: model)
+            try ShareConfig.launchInTerminal(tool, baseURL: baseURL, apiKey: proxy.masterKey(), model: model,
+                                             availableModels: validModels.map(\.name))
         } catch {
             launchError = error.localizedDescription
         }

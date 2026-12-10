@@ -41,6 +41,14 @@ final class ProviderPresetsTests: XCTestCase {
         XCTAssertEqual(ProviderPresets.fullModel(preset: openai, modelID: "gpt-4o"), "openai/gpt-4o")
     }
 
+    func testMistralPresetOffersHostedModels() {
+        let ids = ProviderPresets.preset(id: "mistral").knownModels.map(\.id)
+        XCTAssertTrue(ids.contains("mistral-large-4"))
+        XCTAssertTrue(ids.contains("deepseek-v4-1-flash-1017"))
+        XCTAssertEqual(ProviderPresets.fullModel(preset: ProviderPresets.preset(id: "mistral"), modelID: "mistral-large-4"),
+                       "mistral/mistral-large-4")
+    }
+
     func testPresetsHaveKnownModelsAndPrefixes() {
         for preset in ProviderPresets.all where preset.id != "custom" {
             XCTAssertFalse(preset.litellmPrefix.isEmpty, "\(preset.id) doit avoir un préfixe LiteLLM")

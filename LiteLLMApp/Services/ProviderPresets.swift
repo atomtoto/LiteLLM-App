@@ -113,6 +113,8 @@ public enum ProviderPresets {
             tagline: "IA européenne",
             systemImage: "wind",
             knownModels: [
+                KnownModel(id: "mistral-large-4", label: "Mistral Large 4"),
+                KnownModel(id: "deepseek-v4-1-flash-1017", label: "DeepSeek V4.1 Flash (hébergé par Mistral)"),
                 KnownModel(id: "mistral-large-latest"),
                 KnownModel(id: "mistral-medium-latest"),
                 KnownModel(id: "mistral-small-latest"),

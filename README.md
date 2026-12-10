@@ -14,8 +14,8 @@ Client macOS natif (SwiftUI) et simple pour un proxy [LiteLLM](https://github.co
 - **Proxy LiteLLM local autonome** (bouton CPU dans la barre latérale) :
   - *Installation autonome* : crée un venv dans `~/Library/Application Support/LiteLLM-App/venv` et installe `litellm[proxy]` via pip, avec journal en direct
   - *Démarrer / arrêter* le proxy (`litellm --config … --port …`), surveillance `/health`, arrêt propre à la fermeture de l'app (réglable), démarrage auto au lancement (réglable)
-  - *Configuration* : cartes fournisseurs lisibles (fournisseur, modèle, clé API, test de la clé en un clic) + mode avancé (nom exposé, modèle LiteLLM, api_base), presets (OpenAI, Anthropic, Gemini, Mistral, Ollama, Azure, personnalisé), master key générée et stockée dans le trousseau, `config.yaml` régénéré à chaque démarrage (permissions 0600)
-  - *Utiliser ce proxy ailleurs* : section dédiée pour copier base URL + master key + modèle (+ snippet `curl`) afin d'utiliser le proxy depuis n'importe quel outil compatible OpenAI — le proxy convertit automatiquement la requête dans le format du fournisseur
+  - *Configuration* : une carte par fournisseur (une clé API, une adresse) exposant **un ou plusieurs modèles** — par exemple `mistral-large-4` et `deepseek-v4-1-flash-1017` derrière la même clé Mistral ; chaque modèle a son nom exposé, testable en un clic. Mode avancé (nom exposé, modèle LiteLLM, api_base), presets (OpenAI, Anthropic, Gemini, Mistral, Ollama, Azure, personnalisé), master key générée et stockée dans le trousseau, `config.yaml` régénéré à chaque démarrage (permissions 0600)
+  - *Utiliser ce proxy ailleurs* : section dédiée pour copier base URL + master key + modèles (+ snippet `curl`) afin d'utiliser le proxy depuis n'importe quel outil compatible OpenAI — le proxy convertit automatiquement la requête dans le format du fournisseur. Pour **Claude Code CLI**, la commande générée associe tous les modèles au sélecteur natif `/model` : on démarre une fois, puis on change de modèle dans Claude Code
 
 ## Utilisation
 
@@ -49,7 +49,8 @@ LiteLLMApp/
   Data/                   modèles SwiftData (Conversation, ChatMessage)
   Views/                  ChatView, ChatViewModel, MessageRow, SettingsView, ModelsView,
                           ProxyView, OnboardingView (assistant 1er lancement),
-                          ProviderFormView, ProviderCardView
+                          ProviderFormView, ProviderEditorView (fournisseur multi-modèles),
+                          ProviderCardView
 LiteLLMAppTests/          tests unitaires (parser SSE, encodage/décodage API, presets,
                           localisation, snippet de configuration)
 ```

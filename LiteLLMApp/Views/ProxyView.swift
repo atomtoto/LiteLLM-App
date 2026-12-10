@@ -10,8 +10,7 @@ struct ProxyView: View {
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
     @State private var showMasterKey = false
-    @State private var showAddProvider = false
-    @State private var newDraft = ProxyModel()
+    @State private var editorTarget: ProviderEditorTarget?
     @State private var shareModel = ""
     @State private var copied = false
     @State private var confirmRegenerate = false
@@ -40,8 +39,9 @@ struct ProxyView: View {
             }
         }
         .frame(minWidth: 620, idealWidth: 680, minHeight: 560, idealHeight: 680)
-        .sheet(isPresented: $showAddProvider) {
-            addProviderSheet
+        .sheet(item: $editorTarget) { target in
+            ProviderEditorView(target: target)
+                .environmentObject(proxy)
         }
         .sheet(isPresented: $showExternalTools) {
             ExternalToolsView()
@@ -60,7 +60,7 @@ struct ProxyView: View {
     }
 
     private var validModels: [ProxyModel] {
-        proxy.settings.models.filter { !$0.name.isEmpty && !$0.providerModel.isEmpty }
+        proxy.settings.validModels
     }
 
     // MARK: - État
@@ -168,43 +168,19 @@ struct ProxyView: View {
                 Text(t("Aucun fournisseur pour l'instant — ajoutez votre clé API pour commencer."))
                     .foregroundStyle(.secondary)
             }
-            ForEach($proxy.settings.models) { $model in
-                ProviderCardView(model: $model)
+            ForEach(proxy.settings.providerGroups) { group in
+                ProviderCardView(group: group) {
+                    editorTarget = .edit(group)
+                }
             }
             Button {
-                newDraft = ProxyModel()
-                showAddProvider = true
+                editorTarget = .new
             } label: {
                 Label(t("Ajouter un fournisseur"), systemImage: "plus")
             }
         } header: {
             Text(t("Fournisseurs connectés"))
         }
-    }
-
-    private var addProviderSheet: some View {
-        NavigationStack {
-            ProviderFormView(model: $newDraft)
-                .navigationTitle(t("Ajouter un fournisseur"))
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(t("Annuler")) { showAddProvider = false }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(t("Ajouter")) {
-                            proxy.settings.models.append(newDraft)
-                            proxy.saveSettings()
-                            showAddProvider = false
-                            newDraft = ProxyModel()
-                            // Applique tout de suite le nouveau fournisseur.
-                            if proxy.isRunning { proxy.restart() }
-                        }
-                        .disabled(newDraft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                  || newDraft.providerModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-        }
-        .frame(minWidth: 560, minHeight: 480)
     }
 
     // MARK: - Utiliser ce proxy ailleurs
@@ -252,7 +228,8 @@ struct ProxyView: View {
                         ShareConfig.copyToPasteboard(
                             baseURL: proxy.baseURL?.absoluteString ?? "",
                             apiKey: proxy.masterKey(),
-                            model: shareModel
+                            model: shareModel,
+                            models: validModels.map(\.name)
                         )
                         copied = true
                     }
@@ -337,21 +314,6 @@ struct ProxyView: View {
                 Text(t("Stockée dans le trousseau macOS et écrite dans le config.yaml généré (fichier en 0600)."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-
-                ForEach($proxy.settings.models) { $model in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            TextField(t("Nom exposé (model_name)"), text: $model.name)
-                            TextField(t("Modèle LiteLLM (ex. openai/gpt-4o)"), text: $model.providerModel)
-                        }
-                        HStack {
-                            SecureField(t("Clé API du fournisseur"), text: $model.apiKey)
-                            TextField(t("API base (optionnel)"), text: $model.apiBase)
-                        }
-                    }
-                    .textFieldStyle(.roundedBorder)
-                    .onChange(of: model) { _, _ in proxy.saveSettings() }
-                }
 
                 Button(t("Ouvrir le dossier Application Support")) {
                     #if canImport(AppKit)

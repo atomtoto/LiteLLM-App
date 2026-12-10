@@ -58,6 +58,74 @@ public struct ProxySettingsData: Codable, Equatable, Sendable {
         self.autoStart = autoStart
         self.models = models
     }
+
+    /// Modèles réellement exposés par le proxy (nom et modèle LiteLLM renseignés).
+    public var validModels: [ProxyModel] {
+        models.filter { !$0.name.isEmpty && !$0.providerModel.isEmpty }
+    }
+
+    /// Modèles regroupés par fournisseur : une carte = une clé API, plusieurs modèles exposés.
+    /// Deux entrées partagent un fournisseur quand elles ont le même preset, la même clé et la
+    /// même API base ; l'ordre d'apparition est conservé.
+    public var providerGroups: [ProxyProviderGroup] {
+        var order: [ProviderKey] = []
+        var grouped: [ProviderKey: [ProxyModel]] = [:]
+        for model in models {
+            let key = ProviderKey(model: model)
+            if grouped[key] == nil { order.append(key) }
+            grouped[key, default: []].append(model)
+        }
+        return order.compactMap { key in
+            guard let models = grouped[key], let first = models.first else { return nil }
+            return ProxyProviderGroup(id: first.id, models: models)
+        }
+    }
+
+    /// Remplace les modèles d'un fournisseur (même place dans la liste) ou ajoute le nouveau.
+    public mutating func replaceProvider(originalIDs: [UUID], with newModels: [ProxyModel]) {
+        let ids = Set(originalIDs)
+        let index = models.firstIndex { ids.contains($0.id) }
+        models.removeAll { ids.contains($0.id) }
+        models.insert(contentsOf: newModels, at: min(index ?? models.count, models.count))
+    }
+}
+
+/// Clé d'identification d'un fournisseur : preset (préfixe LiteLLM) + clé API + API base.
+private struct ProviderKey: Hashable {
+    let presetID: String
+    let apiKey: String
+    let apiBase: String
+
+    init(model: ProxyModel) {
+        presetID = ProviderPresets.preset(forProviderModel: model.providerModel).id
+        apiKey = model.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        apiBase = model.apiBase.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
+}
+
+/// Un fournisseur et les modèles qu'il expose, avec une seule clé API.
+public struct ProxyProviderGroup: Identifiable, Equatable, Sendable {
+    /// Identité de la carte : celle de son premier modèle, stable tant qu'il existe.
+    public let id: UUID
+    public let models: [ProxyModel]
+
+    public init(id: UUID, models: [ProxyModel]) {
+        self.id = id
+        self.models = models
+    }
+
+    public var preset: ProviderPreset {
+        ProviderPresets.preset(forProviderModel: models.first?.providerModel ?? "")
+    }
+
+    public var apiKey: String { models.first?.apiKey ?? "" }
+    public var apiBase: String { models.first?.apiBase ?? "" }
+
+    /// Modèles affichés et proposés aux autres outils.
+    public var validModels: [ProxyModel] {
+        models.filter { !$0.name.isEmpty && !$0.providerModel.isEmpty }
+    }
 }
 
 // MARK: - Chemins (Application Support)
@@ -95,7 +163,7 @@ public enum YAMLEmitter {
         var lines: [String] = [
             "# Généré automatiquement par LiteLLM-App — toute édition manuelle sera écrasée.",
         ]
-        let validModels = settings.models.filter { !$0.name.isEmpty && !$0.providerModel.isEmpty }
+        let validModels = settings.validModels
         if validModels.isEmpty {
             lines.append("model_list: []")
         } else {
@@ -132,7 +200,7 @@ public enum YAMLEmitter {
     /// `namespace`, `client_metadata`, champs `safeguards`, `output_config`, `thinking_blocks` dans
     /// l'historique) et traduit le niveau de raisonnement, sans quoi Mistral… renvoient une erreur.
     public static func renderHooks(settings: ProxySettingsData) -> String {
-        let valid = settings.models.filter { !$0.name.isEmpty && !$0.providerModel.isEmpty }
+        let valid = settings.validModels
         func pySet(_ models: [ProxyModel]) -> String {
             models.isEmpty ? "set()" : "{" + models.map { quote($0.name) }.sorted().joined(separator: ", ") + "}"
         }

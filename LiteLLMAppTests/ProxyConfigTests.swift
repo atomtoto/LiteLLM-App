@@ -115,6 +115,60 @@ final class ProxyConfigTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("litellm_app_hooks.py").path))
     }
 
+    func testModelsSharingOneKeyFormASingleProvider() {
+        let settings = ProxySettingsData(models: [
+            ProxyModel(name: "mistral-large-4", providerModel: "mistral/mistral-large-4", apiKey: "mstrl_1"),
+            ProxyModel(name: "deepseek-v4-1-flash-1017", providerModel: "mistral/deepseek-v4-1-flash-1017", apiKey: "mstrl_1"),
+            ProxyModel(name: "gpt-5", providerModel: "openai/gpt-5", apiKey: "sk-2"),
+        ])
+        let groups = settings.providerGroups
+        XCTAssertEqual(groups.count, 2)
+        XCTAssertEqual(groups[0].preset.id, "mistral")
+        XCTAssertEqual(groups[0].models.map(\.name), ["mistral-large-4", "deepseek-v4-1-flash-1017"])
+        XCTAssertEqual(groups[0].apiKey, "mstrl_1")
+        XCTAssertEqual(groups[1].preset.id, "openai")
+        XCTAssertEqual(groups[1].models.map(\.name), ["gpt-5"])
+
+        // Même clé mais API base différente : deux fournisseurs distincts (ex. deux serveurs Ollama).
+        let split = ProxySettingsData(models: [
+            ProxyModel(name: "a", providerModel: "ollama/a", apiBase: "http://127.0.0.1:11434"),
+            ProxyModel(name: "b", providerModel: "ollama/b", apiBase: "http://192.168.1.2:11434/"),
+        ])
+        XCTAssertEqual(split.providerGroups.count, 2)
+        // Le slash final ne crée pas un fournisseur en double.
+        let same = ProxySettingsData(models: [
+            ProxyModel(name: "a", providerModel: "ollama/a", apiBase: "http://127.0.0.1:11434"),
+            ProxyModel(name: "b", providerModel: "ollama/b", apiBase: "http://127.0.0.1:11434/"),
+        ])
+        XCTAssertEqual(same.providerGroups.count, 1)
+    }
+
+    func testReplaceProviderKeepsItsPlace() {
+        let first = ProxyModel(name: "gpt", providerModel: "openai/gpt-5", apiKey: "sk-1")
+        let second = ProxyModel(name: "claude", providerModel: "anthropic/claude-opus-5-5", apiKey: "sk-ant-2")
+        var settings = ProxySettingsData(models: [first, second])
+
+        var renamed = first
+        renamed.name = "gpt-5"
+        let extra = ProxyModel(name: "gpt-5-mini", providerModel: "openai/gpt-5-mini", apiKey: "sk-1")
+        settings.replaceProvider(originalIDs: [first.id], with: [renamed, extra])
+
+        XCTAssertEqual(settings.models.map(\.name), ["gpt-5", "gpt-5-mini", "claude"])
+        XCTAssertEqual(settings.models.last?.providerModel, "anthropic/claude-opus-5-5")
+    }
+
+    func testTwoModelsOfOneProviderShareTheKeyInYAML() {
+        let settings = ProxySettingsData(models: [
+            ProxyModel(name: "mistral-large-4", providerModel: "mistral/mistral-large-4", apiKey: "mstrl_1"),
+            ProxyModel(name: "deepseek-v4-1-flash-1017", providerModel: "mistral/deepseek-v4-1-flash-1017", apiKey: "mstrl_1"),
+        ])
+        let yaml = YAMLEmitter.renderConfig(settings: settings, masterKey: "sk-master")
+        XCTAssertEqual(yaml.components(separatedBy: "- model_name:").count - 1, 2)
+        XCTAssertEqual(yaml.components(separatedBy: "api_key: \"mstrl_1\"").count - 1, 2)
+        let hooks = YAMLEmitter.renderHooks(settings: settings)
+        XCTAssertTrue(hooks.contains("KNOWN_MODELS = {\"deepseek-v4-1-flash-1017\", \"mistral-large-4\"}"))
+    }
+
     func testAdaptiveThinkingDetection() {
         func adaptive(_ id: String) -> Bool { ProxyModel(name: "x", providerModel: id).usesAdaptiveThinking }
         XCTAssertTrue(adaptive("anthropic/claude-opus-5-5"))
