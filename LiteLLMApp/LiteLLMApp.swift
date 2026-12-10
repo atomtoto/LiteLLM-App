@@ -9,6 +9,9 @@ struct LiteLLMApp: App {
     init() {
         // Avant toute lecture des clés (AppSettings, ProxyManager).
         KeychainService.migrateLegacyItemsIfNeeded()
+        // Démarre Sparkle dès le lancement : c'est ce qui programme la vérification quotidienne
+        // des mises à jour, que les réglages peuvent ensuite couper.
+        _ = Updater.shared
     }
 
     var body: some Scene {
@@ -21,6 +24,7 @@ struct LiteLLMApp: App {
         .modelContainer(for: [Conversation.self, ChatMessage.self])
         .commands {
             AppCommands()
+            UpdateCommands()
         }
 
         Settings {

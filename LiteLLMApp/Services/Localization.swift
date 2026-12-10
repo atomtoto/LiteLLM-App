@@ -479,5 +479,12 @@ public final class L10n {
         "Modèles disponibles : %@": "Available models: %@",
         "%@ (arrière-plan)": "%@ (background)",
         "Autres modèles du service : relancez avec « claude --model <nom> ».": "Other models of the service: relaunch with “claude --model <name>”.",
+
+        // MARK: Mises à jour
+        "Mises à jour": "Updates",
+        "Version": "Version",
+        "Vérifier les mises à jour…": "Check for Updates…",
+        "Rechercher automatiquement les mises à jour": "Automatically check for updates",
+        "Les nouvelles versions proviennent des versions publiées sur GitHub.": "New versions come from the project's GitHub releases.",
     ]
 }

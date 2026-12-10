@@ -19,6 +19,7 @@
 		B22DF000000000000000004 /* ../LiteLLMApp/Services/Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22DF000000000000000014 /* ../LiteLLMApp/Services/Localization.swift */; };
 		B22DF000000000000000005 /* ../LiteLLMApp/Services/ProviderPresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22DF000000000000000015 /* ../LiteLLMApp/Services/ProviderPresets.swift */; };
 		B22DF000000000000000006 /* ../LiteLLMApp/Services/ShareConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22DF000000000000000016 /* ../LiteLLMApp/Services/ShareConfig.swift */; };
+		C33A00000000000000000001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = C33A00000000000000000003 /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -68,6 +69,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C33A00000000000000000001 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -139,6 +141,9 @@
 			);
 			name = LiteLLMApp;
 			productName = LiteLLMApp.app;
+			packageProductDependencies = (
+				C33A00000000000000000003 /* Sparkle */,
+			);
 			productReference = A11CE000000000000000000E /* LiteLLMApp.app */;
 			productType = "com.apple.product-type.application";
 		};
@@ -187,6 +192,9 @@
 				en,
 			);
 			mainGroup = A11CE0000000000000000018;
+			packageReferences = (
+				C33A00000000000000000002 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			productRefGroup = A11CE000000000000000001B /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -408,6 +416,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		C33A00000000000000000002 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C33A00000000000000000003 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C33A00000000000000000002 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A11CE0000000000000000026 /* Project object */;
 }

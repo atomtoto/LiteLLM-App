@@ -42,5 +42,17 @@
 	</dict>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<!-- Mises à jour, via Sparkle. Le flux est un fichier statique du dépôt, publié par GitHub
+	     Pages ; scripts/release-macos.sh y ajoute une entrée par version. Sparkle refuse toute
+	     archive qui n'est pas signée par la clé privée de SUPublicEDKey (celle du compte
+	     « com.litellm.app » du trousseau), donc une version publiée sans le script n'est jamais
+	     proposée. SUEnableAutomaticChecks programme la vérification quotidienne ; Sparkle demande
+	     ensuite l'accord avant d'installer. -->
+	<key>SUFeedURL</key>
+	<string>https://atomtoto.github.io/LiteLLM-App/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>mUGTd7Z87136RS3l9B68nO7xJ06EKmwMslhLkAwfqto=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
 </dict>
 </plist>

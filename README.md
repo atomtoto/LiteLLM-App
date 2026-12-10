@@ -16,6 +16,7 @@ Client macOS natif (SwiftUI) et simple pour un proxy [LiteLLM](https://github.co
   - *Démarrer / arrêter* le proxy (`litellm --config … --port …`), surveillance `/health`, arrêt propre à la fermeture de l'app (réglable), démarrage auto au lancement (réglable)
   - *Configuration* : une carte par fournisseur (une clé API, une adresse) exposant **un ou plusieurs modèles** — par exemple `mistral-large-4` et `deepseek-v4-1-flash-1017` derrière la même clé Mistral ; chaque modèle a son nom exposé, testable en un clic. Mode avancé (nom exposé, modèle LiteLLM, api_base), presets (OpenAI, Anthropic, Gemini, Mistral, Ollama, Azure, personnalisé), master key générée et stockée dans le trousseau, `config.yaml` régénéré à chaque démarrage (permissions 0600)
   - *Utiliser ce proxy ailleurs* : section dédiée pour copier base URL + master key + modèles (+ snippet `curl`) afin d'utiliser le proxy depuis n'importe quel outil compatible OpenAI — le proxy convertit automatiquement la requête dans le format du fournisseur. Pour **Claude Code CLI**, la commande générée associe tous les modèles au sélecteur natif `/model` : on démarre une fois, puis on change de modèle dans Claude Code
+- **Mises à jour automatiques** (Sparkle) : l'app vérifie une fois par jour les versions publiées sur GitHub, les installe et se relance. *Vérifier les mises à jour…* dans le menu de l'app, et Réglages ▸ Mises à jour pour la version installée, la vérification quotidienne et le bouton manuel
 
 ## Utilisation
 
@@ -34,6 +35,24 @@ xcodebuild -project LiteLLMApp.xcodeproj -scheme LiteLLMApp -destination 'platfo
 ```
 
 Ou ouvrir `LiteLLMApp.xcodeproj` dans Xcode.
+
+## Publier une version
+
+L'app se met à jour toute seule : elle lit le flux `docs/appcast.xml`, servi par GitHub Pages à
+`https://atomtoto.github.io/LiteLLM-App/appcast.xml`, et Sparkle n'installe qu'une archive signée
+par la clé `SUPublicEDKey` d'`Info.plist`. Le script fait tout cela :
+
+```sh
+# monter MARKETING_VERSION et CURRENT_PROJECT_VERSION dans le projet, puis :
+scripts/release-macos.sh 1.2 --dry-run     # construit, signe, notarie, sans rien publier
+scripts/release-macos.sh 1.2               # dépose l'archive sur GitHub et ajoute l'entrée au flux
+```
+
+Il refuse un build qui n'augmente pas (Sparkle compare `CFBundleVersion`, pas la version affichée),
+et signe avec le certificat Developer ID de l'équipe. La notarisation demande les identifiants une
+fois : `xcrun notarytool store-credentials litellm-app-notary --apple-id … --team-id TJ7B7U4PH4
+--password …` (sinon `--no-notarize`). La clé de signature des archives est celle du compte
+`com.litellm.app` du trousseau.
 
 ## Structure
 

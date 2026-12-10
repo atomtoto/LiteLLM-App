@@ -14,6 +14,9 @@ struct SettingsView: View {
             Tab(t("Connexion"), systemImage: "network") {
                 ConnectionSettingsTab()
             }
+            Tab(t("Mises à jour"), systemImage: "arrow.triangle.2.circlepath") {
+                UpdateSettingsTab()
+            }
         }
         .frame(width: 540, height: 440)
     }
@@ -132,5 +135,39 @@ private struct ConnectionSettingsTab: View {
             testOK = false
             testMessage = FriendlyError.message(for: error)
         }
+    }
+}
+
+/// Version installée et réglages des mises à jour : ce que Sparkle fait, et le bouton qui le fait
+/// tout de suite.
+private struct UpdateSettingsTab: View {
+    @ObservedObject private var updater = Updater.shared
+
+    private var t: (String) -> String { L10n.shared.t }
+
+    /// « 1.1 (1) » : la version publique et le numéro de build que Sparkle compare.
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "—"
+        let build = info?["CFBundleVersion"] as? String ?? "—"
+        return "\(short) (\(build))"
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent(t("Version"), value: version)
+                Toggle(t("Rechercher automatiquement les mises à jour"), isOn: Binding(
+                    get: { updater.automaticallyChecksForUpdates },
+                    set: { updater.automaticallyChecksForUpdates = $0 }
+                ))
+                Button(t("Vérifier les mises à jour…")) { updater.checkForUpdates() }
+                    .disabled(!updater.canCheckForUpdates)
+            } footer: {
+                Text(t("Les nouvelles versions proviennent des versions publiées sur GitHub."))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
     }
 }

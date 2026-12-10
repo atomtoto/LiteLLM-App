@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Le flux de mises à jour de l'app, servi par GitHub Pages
+     (https://atomtoto.github.io/LiteLLM-App/appcast.xml) et lu par Sparkle via SUFeedURL.
+
+     Chaque entrée est ajoutée par scripts/release-macos.sh, la plus récente en premier, et porte
+     la signature EdDSA de son archive : une version publiée sans le script n'est jamais proposée.
+     Rien ici n'est à modifier à la main. -->
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+	<channel>
+		<title>LiteLLM-App pour macOS</title>
+		<link>https://atomtoto.github.io/LiteLLM-App/appcast.xml</link>
+		<description>Nouvelles versions de LiteLLM-App pour macOS.</description>
+		<language>fr</language>
+		<!-- La prochaine version se place juste sous cette ligne. -->
+	</channel>
+</rss>
