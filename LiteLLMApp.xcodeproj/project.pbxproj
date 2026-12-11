@@ -140,10 +140,10 @@
 				A11CE0000000000000000019 /* LiteLLMApp */,
 			);
 			name = LiteLLMApp;
-			productName = LiteLLMApp.app;
 			packageProductDependencies = (
 				C33A00000000000000000003 /* Sparkle */,
 			);
+			productName = LiteLLMApp.app;
 			productReference = A11CE000000000000000000E /* LiteLLMApp.app */;
 			productType = "com.apple.product-type.application";
 		};
@@ -312,7 +312,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = TJ7B7U4PH4;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -336,7 +336,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = TJ7B7U4PH4;
 				ENABLE_HARDENED_RUNTIME = YES;
